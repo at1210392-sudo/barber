@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elite Barber | حجز موعد</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#f5f1e8;font-family:Tahoma,Arial,sans-serif}
+header{background:#191919;border-bottom:2px solid #c9a34e;padding:20px 6%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:26px;font-weight:bold;color:#e4c16c;letter-spacing:3px;direction:ltr}
+main{max-width:950px;margin:auto;padding:20px}
+.hero{border-radius:20px;min-height:220px;display:flex;align-items:end;background:linear-gradient(0deg,#151515 5%,#15151555 75%),url('https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1400&q=85') center/cover}
+.hero div{padding:28px}
+h1{font-size:clamp(28px,5vw,48px);margin:0 0 10px}
+h2{color:#e4c16c;font-size:22px}
+.panel{background:#1b1b1b;border:1px solid #383126;border-radius:18px;padding:22px;margin-top:18px}
+.services,.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+button,input{font:inherit}
+button{cursor:pointer;border:1px solid #4c4433;border-radius:12px;padding:12px;color:#eee;background:#28251f}
+button:hover{border-color:#e4c16c}
+button.active,.gold{background:#d6b35f;color:#17120a;border-color:#d6b35f;font-weight:bold}
+.service{text-align:right;min-height:85px}
+.service strong{display:block;font-size:17px;margin-bottom:8px}
+.service small{display:block;color:inherit;opacity:.8}
+label{display:block;margin:15px 0 7px}
+input{width:100%;background:#101010;border:1px solid #49443a;border-radius:10px;padding:13px;color:white}
+.summary{margin:18px 0;padding:16px;border-radius:12px;background:#292419;line-height:2}
+.full{width:100%;font-size:18px}
+nav{display:flex;gap:8px}
+.slot:disabled{opacity:.3;cursor:not-allowed}
+.notice{color:#e4c16c;line-height:1.7}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{padding:12px;text-align:right;border-bottom:1px solid #383126}
+.scroll{overflow:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ELITE BARBER</div>
+  <nav>
+    <button id="customerBtn" class="active">حجز موعد</button>
+    <button id="adminBtn">لوحة الحلاق</button>
+  </nav>
+</header>
+
+<main>
+<section id="customer">
+  <div class="hero">
+    <div>
+      <h1>احجز موعدك</h1>
+      اختار الخدمة والوقت اللي بناسبك
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>1. اختار الخدمات</h2>
+    <div class="services" id="services"></div>
+  </div>
+
+  <div class="panel">
+    <h2>2. اختار اليوم والساعة</h2>
+    <label for="date">التاريخ</label>
+    <input type="date" id="date">
+    <div id="slots" class="slots" style="margin-top:14px"></div>
+  </div>
+
+  <div class="panel">
+    <h2>3. معلومات الزبون</h2>
+    <form id="bookingForm">
+      <label for="name">الاسم</label>
+      <input id="name" required maxlength="80" placeholder="اسمك">
+      <label for="phone">رقم الهاتف</label>
+      <input id="phone" type="tel" required maxlength="25" placeholder="03...">
+      <div class="summary" id="summary"></div>
+      <button class="gold full" type="submit">تأكيد الحجز</button>
+      <p id="message" role="status" class="notice"></p>
+    </form>
+  </div>
+</section>
+
+<section id="admin" hidden>
+  <div class="panel">
+    <h2>لوحة الحلاق</h2>
+    <p>الحجوزات المسجلة على هذا الجهاز</p>
+    <label for="adminDate">تاريخ الحجوزات</label>
+    <input id="adminDate" type="date">
+    <p id="stats" class="notice"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>الوقت</th><th>الاسم</th><th>الهاتف</th>
+            <th>الخدمات</th><th>المجموع</th><th>إجراء</th>
+          </tr>
+        </thead>
+        <tbody id="bookings"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>إعدادات الصالون</h2>
+    <form id="settings">
+      <label for="openTime">وقت الفتح</label>
+      <input id="openTime" type="time" required>
+      <label for="closeTime">وقت الإغلاق</label>
+      <input id="closeTime" type="time" required>
+      <button class="gold full" style="margin-top:15px">حفظ الدوام</button>
+    </form>
+  </div>
+
+  <button id="logoutBtn" class="full" style="margin-top:18px">تسجيل الخروج</button>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// عدّل الأسعار بالدولار والمدة بالدقائق من هون
+const menu = [
+  {id:1,name:"قص شعر",price:5,min:30,icon:"✂️"},
+  {id:2,name:"تحديد دقن",price:3,min:15,icon:"🪒"},
+  {id:3,name:"تمشيط",price:2,min:10,icon:"💈"},
+  {id:4,name:"غسيل شعر",price:2,min:10,icon:"🫧"},
+  {id:5,name:"تنظيف بشرة",price:5,min:20,icon:"✨"},
+  {id:6,name:"صبغة شعر",price:10,min:45,icon:"🎨"}
+];
+
+const PIN = "1213";
+const KEY = "elite_barber_bookings_v1";
+const CFG = "elite_barber_hours_v1";
+
+const read = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+let hours = JSON.parse(localStorage.getItem(CFG) ||
+  '{"open":"09:00","close":"20:00"}');
+
+let selected = new Set();
+let chosen = null;
+let adminOpen = false;
+
+const pad = n => String(n).padStart(2,"0");
+
+function today(){
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+
+function mins(t){
+  const [h,m] = t.split(":").map(Number);
+  return h*60+m;
+}
+
+function clock(m){
+  return `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+}
+
+const items = () => menu.filter(s => selected.has(s.id));
+const duration = () => items().reduce((a,s) => a+s.min,0);
+const total = () => items().reduce((a,s) => a+s.price,0);
+
+function available(date,start){
+  const end = start+duration();
+  if(!duration() || !date || date<today()) return false;
+  const now = new Date();
+  if(date===today() && start<=now.getHours()*60+now.getMinutes()) return false;
+  if(start<mins(hours.open) || end>mins(hours.close)) return false;
+  return !read().some(b =>
+    b.date===date && start<b.end && end>b.start
+  );
+}
+
+function renderServices(){
+  $("services").replaceChildren();
+  menu.forEach(s => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "service"+(selected.has(s.id)?" active":"");
+    b.setAttribute("aria-pressed",selected.has(s.id));
+    b.innerHTML = `<strong>${s.icon} ${s.name}</strong>
+      <small>$${s.price} · ${s.min} دقيقة</small>`;
+    b.onclick = () => {
+      selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id);
+      chosen = null;
+      $("message").textContent = "";
+      renderServices();
+      renderSlots();
+      summary();
+    };
+    $("services").append(b);
+  });
+}
+
+function renderSlots(){
+  const box = $("slots");
+  box.replaceChildren();
+  if(!duration()){
+    box.textContent = "اختار خدمة أولاً.";
+    return;
+  }
+  const date = $("date").value;
+  for(let t=mins(hours.open); t+duration()<=mins(hours.close); t+=5){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = clock(t);
+    b.className = "slot"+(chosen===t?" active":"");
+    b.disabled = !available(date,t);
+    b.onclick = () => {
+      chosen = t;
+      renderSlots();
+      summary();
+    };
+    box.append(b);
+  }
+  if(!box.children.length) box.textContent = "مدة الخدمات أطول من الدوام.";
+}
+
+function summary(){
+  $("summary").textContent =
+    `المدة: ${duration()} دقيقة | المجموع: $${total()} | الموعد: ${
+      chosen===null?"شعر:5$وتحديد دقن:4$و":clock(chosen)
+    }`;
+}
+
+$("date").min = today();
+$("date").value = today();
+$("adminDate").value = today();
+
+$("date").onchange = () => {
+  chosen = null;
+  $("message").textContent = "";
+  renderSlots();
+  summary();
+};
+
+$("bookingForm").onsubmit = e => {
+  e.preventDefault();
+  const date = $("date").value;
+  const name = $("name").value.trim();
+  const phone = $("phone").value.trim();
+
+  if(!name || !phone){
+    $("message").textContent = "اكتب الاسم ورقم الهاتف.";
+    return;
+  }
+
+  if(chosen===null || !available(date,chosen)){
+    $("message").textContent = "اختار موعد متاح أولاً.";
+    chosen = null;
+    renderSlots();
+    summary();
+    return;
+  }
+
+  const list = read();
+  list.push({
+    id:Date.now(),
+    date:date,
+    start:chosen,
+    end:chosen+duration(),
+    name:name,
+    phone:phone,
+    services:items().map(s=>s.name).join(" + "),
+    price:total()
+  });
+  localStorage.setItem(KEY,JSON.stringify(list));
+
+  const bookedTime = clock(chosen);
+  $("bookingForm").reset();
+  $("date").value = date;
+  selected.clear();
+  chosen = null;
+  renderServices();
+  renderSlots();
+  summary();
+  $("message").textContent = `تم الحجز بنجاح بتاريخ ${date} الساعة ${bookedTime}.`;
+};
+
+function showAdmin(on){
+  adminOpen = on;
+  $("customer").hidden = on;
+  $("admin").hidden = !on;
+  $("adminBtn").classList.toggle("active",on);
+  $("customerBtn").classList.toggle("active",!on);
+  if(on){
+    renderAdmin();
+  }else{
+    chosen = null;
+    renderSlots();
+    summary();
+  }
+}
+
+$("customerBtn").onclick = () => showAdmin(false);
+
+$("adminBtn").onclick = () => {
+  if(adminOpen) return;
+  const pin = prompt("ادخل رمز لوحة الحلاق:");
+  if(pin===null) return;
+  if(pin===PIN){
+    showAdmin(true);
+  }else{
+    alert("الرمز غير صحيح");
+  }
+};
+
+$("logoutBtn").onclick = () => showAdmin(false);
+
+function renderAdmin(){
+  if(!adminOpen) return;
+  const list = read()
+    .filter(b=>b.date===$("adminDate").value)
+    .sort((a,b)=>a.start-b.start);
+
+  $("bookings").replaceChildren();
+  $("stats").textContent =
+    `عدد الحجوزات: ${list.length} | المجموع المتوقع: $${
+      list.reduce((a,b)=>a+b.price,0)
+    }`;
+
+  list.forEach(b=>{
+    const tr = document.createElement("tr");
+    [clock(b.start),b.name,b.phone,b.services,"$"+b.price].forEach(v=>{
+      const td = document.createElement("td");
+      td.textContent = v;
+      tr.append(td);
+    });
+
+    const td = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.textContent = "إلغاء";
+    btn.onclick = () => {
+      if(confirm("تأكيد إلغاء الحجز؟")){
+        localStorage.setItem(KEY,JSON.stringify(
+          read().filter(x=>x.id!==b.id)
+        ));
+        renderAdmin();
+      }
+    };
+    td.append(btn);
+    tr.append(td);
+    $("bookings").append(tr);
+  });
+
+  $("openTime").value = hours.open;
+  $("closeTime").value = hours.close;
+}
+
+$("adminDate").onchange = renderAdmin;
+
+$("settings").onsubmit = e => {
+  e.preventDefault();
+  const open = $("openTime").value;
+  const close = $("closeTime").value;
+  if(mins(open)>=mins(close)){
+    alert("وقت الإغلاق لازم يكون بعد الفتح.");
+    return;
+  }
+  hours = {open,close};
+  localStorage.setItem(CFG,JSON.stringify(hours));
+  alert("تم حفظ الدوام.");
+};
+
+window.addEventListener("storage",()=>{
+  chosen = null;
+  hours = JSON.parse(localStorage.getItem(CFG) ||
+    '{"open":"09:00","close":"20:00"}');
+  renderSlots();
+  summary();
+  renderAdmin();
+});
+
+renderServices();
+renderSlots();
+summary();
+</script>
+</body>
+</html>
